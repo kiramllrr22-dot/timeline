@@ -279,6 +279,7 @@ function zones(){
 function parse(txt){
  const s=txt.toLowerCase(),z={},hit=[],add=(k,v)=>z[k]=(z[k]||0)+v;
  const R=[[/km|course|run|footing|tour/,['cardio',2],['jambes',1],'course'],[/sled|traîneau|luge/,['jambes',2],'sled'],[/wall ?ball/,['jambes',1],['epaules',2],'wall balls'],[/fente|lunge/,['jambes',2],'fentes'],[/squat/,['jambes',2],'squats'],[/burpee/,['cardio',2],['haut',1],'burpees'],[/ski/,['cardio',2],['haut',1],'ski erg'],[/rameur|row/,['cardio',2],['haut',1],'rameur'],[/farmer|carry|porté/,['haut',2],'farmers carry'],[/saut|jump|box/,['chevilles',2],['jambes',1],'sauts'],[/pompe|push/,['haut',2],'pompes'],[/traction|pull/,['haut',2],'tractions']];
+ R.push([/kin.?ball/,['epaules',2],['jambes',1],'kin-ball'],[/squash/,['chevilles',2],['cardio',2],'squash'],[/natation|nage|longueur|crawl|piscine/,['epaules',1],['cardio',2],'natation'],[/vélo|velo|bike/,['jambes',2],['cardio',2],'vélo']);
  R.forEach(r=>{if(r[0].test(s)){r.slice(1,-1).forEach(([k,v])=>add(k,v));hit.push(r[r.length-1])}});
  let km=0;const tours=(s.match(/(\d+)\s*(tours|x|×)/)||[])[1],kmm=[...s.matchAll(/(\d+(?:[.,]\d+)?)\s*km/g)].map(m=>parseFloat(m[1].replace(',','.')));
  if(kmm.length)km=kmm.reduce((a,b)=>a+b,0)*(tours&&kmm.length===1?+tours:1);
@@ -308,7 +309,7 @@ function vToday(){
  if(s&&!s.fixed){
   h+=`<div class="chips"><button class="chip" data-act="m15" aria-pressed="${md.m15}">mode 15 min</button><button class="chip" data-act="hotel" aria-pressed="${md.hotel}">hôtel sans matériel</button></div>`;
   h+=`<section>${H2('AU PROGRAMME',s.ex.length+' exercices')}<div class="stack">${s.ex.map((x,i)=>exRow(x,i)).join('')}</div>${s.why.length>1?`<p class="card" style="margin:10px 0 0;font-size:15px">${s.why.slice(1).map(esc).join('<br>')}</p>`:''}</section>`;
- }else if(s&&s.fixed&&s.why[0]){h+=`<p class="card" style="margin:0">${esc(s.why[0])}</p>`}
+ }else if(s&&s.fixed){h+=`<p class="card" style="margin:0">${esc(s.why[0]||'')}</p><a class="btn" href="#semaine" style="display:grid;place-items:center;text-decoration:none">raconter la séance après</a>`}
  const tm=WK[(TODAY+1)%7][0];
  if(TODAY<6&&tm){const k=P(KIND[tm.type]);h+=`<section class="note" style="background:${k[0]}"><div class="kick" style="color:${k[1]}">DEMAIN</div><div class="c" style="font-size:24px">${esc((tm.fixed?tm.n.replace(' avec le coach',''):session(TODAY+1).title).toUpperCase())}${tm.time?' · '+tm.time:''}</div><div class="mut">${tm.fixed?'séance fixe':'prévu par le planning'}</div></section>`}
  return h;
@@ -422,6 +423,7 @@ function vSet(){
  <label class="f">jours de repos complets par semaine<select id="srest">${[0,1,2].map(v=>`<option ${S.rest===v?'selected':''} value="${v}">${v}</option>`).join('')}</select></label></section>
  <section>${H2('SPORTS ET CRÉNEAUX FIXES')}<div class="stack">${S.sports.map((s,i)=>`<div class="card" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center"><div style="font-weight:600">${esc(s.n)}</div><select data-sd="${i}" aria-label="jour ${esc(s.n)}">${DL.map((n,j)=>`<option value="${j}" ${s.day===j?'selected':''}>${n}</option>`).join('')}</select><input data-st="${i}" aria-label="heure ${esc(s.n)}" value="${esc(s.time)}" style="width:80px"></div>`).join('')}</div></section>
  <section class="card stack" style="gap:12px">${H2('OBJECTIFS')}<label class="f">10 km : temps visé<input id="gt" value="${esc(S.goals.target)}"></label><label class="f">10 km : temps de départ (pour la progression)<input id="gs" value="${esc(S.goals.start)}"></label><label class="f">poids à perdre (kg)<input id="gl" inputmode="decimal" value="${esc(S.goals.loss)}"></label><label class="f">volume de course visé par semaine (km)<input id="gk" inputmode="numeric" value="${esc(S.goals.hyroxKm)}"></label></section>
+ <section class="card stack" style="gap:10px">${H2('GARMIN',S.garmin&&S.garmin.ok?'connecté':'pas encore connecté')}<p class="mut" style="margin:0">sur connect.garmin.com (ordinateur) : paramètres › personal api key › create key. colle la clé ici : elle reste uniquement sur ce téléphone.</p><input id="gkey" type="password" autocomplete="off" placeholder="${S.gkey?'clé enregistrée':'clé api personnelle'}" aria-label="clé api personnelle garmin"><button class="btn" data-act="gtest">tester la connexion</button>${S.garmin?`<p class="mut" style="margin:0" role="status">${esc(S.garmin.msg)}</p>`:''}</section>
  <section class="card stack" style="gap:10px">${H2('SAUVEGARDE','tes données restent sur ce téléphone')}<p class="mut" style="margin:0">télécharge une copie de temps en temps (fichiers ou icloud), pour pouvoir tout récupérer sur un autre appareil.</p><div style="display:flex;gap:8px"><button class="btn" data-act="export" style="flex:1">télécharger</button><label class="btn l" style="flex:1;display:grid;place-items:center;cursor:pointer">importer<input type="file" id="imp" accept="application/json,.json" hidden></label></div></section>
  <button class="btn l" data-act="reset" id="rst">tout remettre à zéro</button>`;
 }
@@ -463,7 +465,12 @@ document.addEventListener('click',e=>{
  if(a==='tplay'){TM.run?(TM.t=TM.base+(Date.now()-TM.at)/1000,stopT(),drawT()):startT();return}
  if(a==='treset'){stopT();TM.t=0;TM.last=-1;drawT();return}
  if(a==='tskip'){const was=TM.run;stopT();const st=TM.mode==='tabata'?30:60;TM.t=Math.min(tSpec().tot,(Math.floor(TM.t/st)+1)*st);if(was)startT();else drawT();return}
- if(a==='export'){const bl=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),u=URL.createObjectURL(bl),l=document.createElement('a');l.href=u;l.download='hybride-sauvegarde-'+TODAYKEY+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);return}
+ if(a==='gtest'){const k=$('#gkey').value.trim()||S.gkey;if(!k){toast('colle d’abord ta clé.');return}b.textContent='test en cours…';
+  fetch('https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token',{method:'POST',headers:{Authorization:'ApiKey '+k}})
+  .then(r=>{if(r.ok){S.gkey=k;S.garmin={ok:true,msg:'ça marche : garmin répond directement à l’app. prochaine étape : brancher sommeil, fc et activités.'}}else{S.garmin={ok:false,msg:(r.status===401||r.status===403)?`garmin refuse la clé (erreur ${r.status}) : vérifie-la ou crée-en une nouvelle.`:`garmin répond avec une erreur ${r.status}.`}}})
+  .catch(()=>{S.garmin={ok:false,msg:'bloqué : soit pas de réseau, soit garmin n’accepte pas les apps web directement. si le réseau marche, on passera par un raccourci ios.'}})
+  .finally(()=>{save();render();location.hash='#reglages'});return}
+ if(a==='export'){const bl=new Blob([JSON.stringify({...S,gkey:undefined},null,1)],{type:'application/json'}),u=URL.createObjectURL(bl),l=document.createElement('a');l.href=u;l.download='hybride-sauvegarde-'+TODAYKEY+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);return}
  if(a==='reset'){if(b.dataset.sure){const keep=S;S=JSON.parse(JSON.stringify(DEF));save();render();toast('tout est remis à zéro.',()=>{S=keep;save()})}else{b.dataset.sure='1';b.textContent='touche encore pour confirmer'}return}
 });
 document.addEventListener('submit',e=>{if(e.target.id==='rcf'){e.preventDefault();S.recup={d:TODAYKEY,bb:$('#rbb').value.trim(),sl:$('#rsl').value.trim().replace(',','.'),fc:$('#rfc').value.trim()};save();render();toast('récup enregistrée : séance ajustée si besoin.')}});
